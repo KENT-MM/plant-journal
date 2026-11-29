@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PLANT JOURNAL">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>PLANT JOURNAL</title>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div><div class="eyebrow">GREEN LIFE · PLANT JOURNAL</div><h1>PLANT <span>JOURNAL</span></h1></div>
+    <button class="round-btn" id="addTop" aria-label="植物を追加">＋</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow light">YOUR PRIVATE GREENHOUSE</div>
+        <h2>育てる時間を、<br>記録する。</h2>
+        <p>植物の変化を、ひとつずつ丁寧に。</p>
+      </div>
+      <div class="hero-mark">PJ<span>✳</span></div>
+    </section>
+
+    <section class="summary-grid">
+      <article class="summary-card"><span>MY COLLECTION</span><strong id="plantCount">0</strong><small>登録植物</small></article>
+      <article class="summary-card"><span>CARE TODAY</span><strong id="careCount">0</strong><small>今日の管理記録</small></article>
+      <article class="summary-card"><span>UPCOMING</span><strong id="upcomingCount">0</strong><small>今日までの予定</small></article>
+    </section>
+
+    <section class="section-head">
+      <div><div class="eyebrow">COLLECTION</div><h2>マイプランツ</h2></div>
+      <button class="text-btn" id="addButton">＋ 植物を追加</button>
+    </section>
+    <div id="plantList" class="plant-list"></div>
+
+    <section class="section-head care-head">
+      <div><div class="eyebrow">CARE SCHEDULE</div><h2>ケアスケジュール</h2></div>
+    </section>
+    <div id="schedule" class="schedule"></div>
+
+    <section class="section-head">
+      <div><div class="eyebrow">QUICK LOG</div><h2>クイック記録</h2></div>
+    </section>
+    <div class="quick-actions">
+      <button data-care="水やり"><span>💧</span>水やり</button>
+      <button data-care="肥料"><span>✳</span>肥料</button>
+      <button data-care="環境"><span>☼</span>環境</button>
+      <button data-care="成長"><span>▧</span>成長写真</button>
+    </div>
+  </main>
+  <nav class="bottom-nav">
+    <a class="active" href="#top"><span>⌂</span>ホーム</a>
+    <a href="#plantList"><span>♧</span>植物</a>
+    <a href="#schedule"><span>◷</span>スケジュール</a>
+    <a href="#settings"><span>⚙</span>設定</a>
+  </nav>
+</div>
+
+<dialog id="plantDialog">
+  <form id="plantForm" method="dialog">
+    <div class="dialog-head"><div><div class="eyebrow">NEW COLLECTION</div><h2>植物を登録</h2></div><button type="button" class="close" data-close>×</button></div>
+    <label>植物の名前<input name="name" required placeholder="例：グラキリス"></label>
+    <label>種類・品種<input name="species" placeholder="例：パキポディウム・グラキリス"></label>
+    <label>置き場所<input name="place" placeholder="例：南側の窓辺"></label>
+    <div class="two-fields">
+      <label>水やり間隔（日）<input name="interval" type="number" min="1" value="14"></label>
+      <label>次回水やり日<input name="nextWater" type="date"></label>
+    </div>
+    <label>写真<input name="photo" type="file" accept="image/*"></label>
+    <button class="primary" type="submit">植物を登録する</button>
+  </form>
+</dialog>
+
+<dialog id="careDialog">
+  <form id="careForm" method="dialog">
+    <div class="dialog-head"><div><div class="eyebrow">CARE LOG</div><h2 id="careTitle">お世話を記録</h2></div><button type="button" class="close" data-close>×</button></div>
+    <label>対象の植物<select name="plantId" id="carePlant"></select></label>
+    <label>記録内容<input name="detail" id="careDetail" placeholder="例：鉢底から流れるまで水やり"></label>
+    <label>日付<input name="date" type="date" required></label>
+    <label id="environmentLabel" class="hidden">温度・湿度など<input name="environment" placeholder="例：室温25℃・湿度45%・ライト8時間"></label>
+    <label id="photoLabel" class="hidden">成長写真<input name="photo" type="file" accept="image/*"></label>
+    <button class="primary" type="submit">記録を保存する</button>
+  </form>
+</dialog>
+
+<dialog id="detailDialog">
+  <div id="detailContent"></div>
+  <button class="secondary full" data-close>閉じる</button>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
