@@ -62,6 +62,17 @@ svg text{fill:var(--sub);font-size:10px}
 .ax{stroke:var(--bd);stroke-width:1}
 .ln{stroke:var(--ac);fill:none;stroke-width:2.5;stroke-linejoin:round}
 .dot{fill:var(--ac)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}
+.cal .wd{text-align:center;font-size:11px;color:var(--sub)}
+.day{display:flex;flex-direction:column;align-items:center;padding:4px 0;min-height:54px;border-radius:10px;font-size:14px}
+.day span{font-size:11px;min-height:16px}
+.day.today{border-color:var(--ac);border-width:2px}
+.day.sel{background:var(--ac);color:var(--acx)}
+.day i{font-style:normal}
+.day .ok{color:var(--ac);margin-left:2px}
+.day.sel .ok{color:var(--acx)}
+.mh{display:flex;align-items:center;justify-content:space-between}
+.mh b{font-size:17px}
 </style></head>
 <body>
 <div id="app"></div>
@@ -70,7 +81,7 @@ svg text{fill:var(--sub);font-size:10px}
 <script>
 const TYPES=['グラキリス','アガベ','その他'];
 const WORKS=['水やり','施肥','植え替え','剪定','発根管理','薬剤散布'];
-const S={plants:[],view:'list',tab:'log',id:null,metric:'h',editing:null,cf:null};
+const S={plants:[],view:'list',tab:'log',id:null,metric:'h',editing:null,cf:null,lv:'list',cm:null,cd:null,key:null};
 let stream=null,viewPh=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -98,9 +109,10 @@ async function loadImgs(){for(const el of document.querySelectorAll('#app [data-
 /* views */
 function render(){const a=$('#app');a.innerHTML=S.view==='list'?listV():S.view==='form'?formV():detailV();loadImgs()}
 function listV(){
- return '<header><h1>🌵 成長記録</h1><button class="pri" data-a="new">＋追加</button></header>'+(S.plants.length?S.plants.map(p=>{
+ if(S.lv==='cal')return calV();
+ return head()+(S.plants.length?S.plants.map(p=>{
   const lw=lastLog(p,'水やり'),r=lastRec(p),lp=p.photos[p.photos.length-1];
-  return `<div class="card row" data-a="open" data-id="${p.id}"><div class="th" ${lp?`data-ph="${lp.id}"`:''}>${lp?'':'🪴'}</div><div class="grow"><b>${esc(p.name)}</b><div class="sub">${esc(p.type)}${p.variety?'・'+esc(p.variety):''}</div><div class="sub">${lw?'水やり '+days(lw.date)+'日前':'水やり記録なし'}${r&&r.h?'・全高 '+r.h+'cm':''}</div></div></div>`}).join(''):'<p class="sub c">まだ植物がありません。<br>「＋追加」から登録しましょう。</p>')}
+  return `<div class="card row" data-a="open" data-id="${p.id}"><div class="th" ${lp?`data-ph="${lp.id}"`:''}>${lp?'':'🪴'}</div><div class="grow"><b>${esc(p.name)}</b><div class="sub">${esc(p.type)}${p.variety?'・'+esc(p.variety):''}</div><div class="sub">${lw?'水やり '+days(lw.date)+'日前':'水やり記録なし'}${nx(p,'水やり')}${r&&r.h?'・全高 '+r.h+'cm':''}</div></div></div>`}).join(''):'<p class="sub c">まだ植物がありません。<br>「＋追加」から登録しましょう。</p>')}
 function formV(){const p=S.editing||{type:'グラキリス'};
  return `<header><button data-a="back">‹ 戻る</button><h1>${S.editing?'植物を編集':'植物を登録'}</h1><span style="width:70px"></span></header><div class="card">
  <label>名前<input id="f_name" value="${esc(p.name||'')}" placeholder="例:グラキリス1号"></label>
@@ -109,9 +121,12 @@ function formV(){const p=S.editing||{type:'グラキリス'};
  <label>入手日<input type="date" id="f_acq" value="${p.acquired||''}"></label>
  <label>入手元<input id="f_src" value="${esc(p.source||'')}"></label>
  <label>鉢のサイズ<input id="f_pot" value="${esc(p.pot||'')}" placeholder="例:4号"></label>
+ <label>水やり間隔(日)<input id="f_iw" inputmode="numeric" value="${(p.iv||{})['水やり']||''}" placeholder="例:7(空欄なら予定なし)"></label>
+ <label>冬(11〜3月)の水やり間隔(日)<input id="f_iwn" inputmode="numeric" value="${(p.iv||{}).winter||''}" placeholder="空欄なら通常と同じ"></label>
+ <label>施肥間隔(日)<input id="f_if" inputmode="numeric" value="${(p.iv||{})['施肥']||''}" placeholder="空欄なら予定なし"></label>
  <button class="pri wide" data-a="save">保存</button>${S.editing?'<button class="dng wide" data-a="delp">この植物を削除</button>':''}</div>`}
-function detailV(){const p=cur();const tabs=[['log','作業'],['rec','数値'],['ph','写真'],['gr','グラフ']];
- return `<header><button data-a="back">‹ 一覧</button><h1>${esc(p.name)}</h1><button data-a="edit">編集</button></header><div class="sub c">${esc(p.type)}${p.variety?'・'+esc(p.variety):''}${p.pot?'・'+esc(p.pot):''}${p.acquired?'・入手 '+p.acquired:''}</div><nav>${tabs.map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-k="${k}">${l}</button>`).join('')}</nav>`+({log:logV,rec:recV,ph:phV,gr:grV}[S.tab])(p)}
+function detailV(){const p=cur();const tabs=[['log','作業'],['rec','数値'],['ph','写真'],['gr','グラフ'],['ai','診断']];
+ return `<header><button data-a="back">‹ 一覧</button><h1>${esc(p.name)}</h1><button data-a="edit">編集</button></header><div class="sub c">${esc(p.type)}${p.variety?'・'+esc(p.variety):''}${p.pot?'・'+esc(p.pot):''}${p.acquired?'・入手 '+p.acquired:''}</div><nav>${tabs.map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-k="${k}">${l}</button>`).join('')}</nav>`+({log:logV,rec:recV,ph:phV,gr:grV,ai:aiV}[S.tab])(p)}
 const delBtn=(k,id)=>`<button class="x" data-a="del" data-k="${k}" data-id="${id}">✕</button>`;
 function logV(p){const ls=[...p.logs].reverse().slice(0,50);
  return `<div class="card"><label>日付<input type="date" id="l_date" value="${today()}"></label><div class="grid">${WORKS.map(w=>{const l=lastLog(p,w);return `<button class="work" data-a="addlog" data-w="${w}">${w}<small>${l?days(l.date)+'日前':'—'}</small></button>`}).join('')}</div></div><div class="card"><b>履歴</b>${ls.length?ls.map(l=>`<div class="li"><span>${l.date}</span><span>${l.type}</span>${delBtn('log',l.id)}</div>`).join(''):'<p class="sub">まだ記録がありません</p>'}</div>`}
@@ -132,6 +147,42 @@ function grV(p){const m=S.metric,lab={h:'全高(cm)',w:wl(p)+'(cm)',l:'葉数(�
  s+=`<text x="${L}" y="${H-10}" text-anchor="start">${pts[0].d.slice(2)}</text>`+(pts.length>1?`<text x="${W-R}" y="${H-10}" text-anchor="end">${pts[pts.length-1].d.slice(2)}</text>`:'')+'</svg>';
  const f=pts[0],l=pts[pts.length-1],df=+(l.v-f.v).toFixed(1);
  return btns+`<div class="card">${s}<div class="sub c">最新 ${l.v}${pts.length>1?`(${df>=0?'+':''}${df}、${Math.round((l.t-f.t)/864e5)}日間)`:''}</div></div>`}
+
+/* calendar */
+const MODEL='claude-sonnet-5-5';
+const SYS='あなたは塊根植物(グラキリスなど)とアガベの栽培に詳しいアドバイザーです。送られた写真と記録から、今の状態を日本語で簡潔に答えてください。全体で400字程度、次の形式でお願いします。\n【状態】写真から読み取れること(ハリやシワ、色、葉の状態、徒長、傷みなど)\n【水やり】記録と季節を踏まえた目安\n【気をつけること】あれば\n写真だけで判断できないことは断定せず「〜の可能性」と書き、不安な症状は確認方法も添えてください。';
+const isW=d=>{const m=+d.slice(5,7);return m>=11||m<=3};
+const addD=(d,n)=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
+const ivl=(p,t,d)=>{const v=p.iv||{},n=(t==='水やり'&&isW(d)&&v.winter>0)?v.winter:v[t];return n>0?Math.round(n):0};
+function dues(p,t,to){const l=lastLog(p,t),n0=l&&ivl(p,t,l.date);if(!n0)return[];let d=addD(l.date,n0),o=[],k=0;const td=today();if(d<td)d=td;while(d<=to&&k++<60){o.push(d);d=addD(d,ivl(p,t,d)||n0)}return o}
+const nx=(p,t)=>{const l=lastLog(p,t),n=l&&ivl(p,t,l.date);if(!n)return'';const r=addD(l.date,n);return'・次 '+(r<today()?'期限超過':r===today()?'今日':r.slice(5).replace('-','/'))};
+const head=()=>'<header><h1>🌵 成長記録</h1><button class="pri" data-a="new">＋追加</button></header><nav><button class="'+(S.lv==='list'?'on':'')+'" data-a="lv" data-k="list">一覧</button><button class="'+(S.lv==='cal'?'on':'')+'" data-a="lv" data-k="cal">カレンダー</button></nav>';
+function calV(){
+ const td=today(),c=S.cm||td.slice(0,7),[y,m]=c.split('-').map(Number),dim=new Date(Date.UTC(y,m,0)).getUTCDate(),from=c+'-01',to=c+'-'+pad(dim),ev={};
+ const add=(d,o)=>{(ev[d]=ev[d]||[]).push(o)};
+ S.plants.forEach(p=>{WORKS.forEach(t=>dues(p,t,to).forEach(d=>{if(d>=from)add(d,{p,t,k:'due'})}));p.logs.forEach(l=>{if(l.date>=from&&l.date<=to)add(l.date,{p,t:l.type,k:'done'})})});
+ let cells='';for(let i=0;i<new Date(Date.UTC(y,m-1,1)).getUTCDay();i++)cells+='<div></div>';
+ for(let d=1;d<=dim;d++){const ds=c+'-'+pad(d),e=ev[ds]||[],du=e.filter(x=>x.k==='due'),dn=e.filter(x=>x.k==='done'),sel=ds===(S.cd&&S.cd.slice(0,7)===c?S.cd:td.slice(0,7)===c?td:from);
+  cells+=`<button class="day${ds===td?' today':''}${sel?' sel':''}" data-a="cd" data-d="${ds}"><b>${d}</b><span>${du.length?'<i>'+(du.some(x=>x.t==='水やり')?'💧':'●')+(du.length>1?du.length:'')+'</i>':''}${dn.length?'<i class="ok">✓</i>':''}</span></button>`}
+ const sd=S.cd&&S.cd.slice(0,7)===c?S.cd:td.slice(0,7)===c?td:from,se=ev[sd]||[],sdu=se.filter(x=>x.k==='due'),sdn=se.filter(x=>x.k==='done');
+ const hasIv=S.plants.some(p=>ivl(p,'水やり',td)||ivl(p,'施肥',td));
+ return head()+`<div class="mh"><button data-a="cm" data-n="-1">‹</button><b>${y}年${m}月</b><button data-a="cm" data-n="1">›</button></div><div class="cal">${['日','月','火','水','木','金','土'].map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>
+ <div class="card"><b>${sd.slice(5).replace('-','/')}${sd===td?'(今日)':''}</b>
+ ${sdu.map(x=>`<div class="li"><span>${x.t==='水やり'?'💧':'●'} 予定</span><span>${esc(x.p.name)}の${x.t}</span>${sd===td?`<button class="x" data-a="done" data-p="${x.p.id}" data-t="${x.t}">完了</button>`:''}</div>`).join('')}
+ ${sdn.map(x=>`<div class="li"><span>✓ 実績</span><span>${esc(x.p.name)}の${x.t}</span></div>`).join('')}
+ ${se.length?'':'<p class="sub" style="margin:6px 0 0">この日の予定・記録はありません</p>'}</div>
+ ${hasIv?'':'<p class="sub c">植物の「編集」で水やり間隔を設定し、水やりを1回記録すると、予定が表示されます。</p>'}`}
+
+/* ai */
+function ctxText(p,lp){const r=p.records.slice(-3).map(x=>`${x.date} 全高${x.h??'-'}cm ${wl(p)}${x.w??'-'}cm 葉${x.l??'-'}枚`).join('\n')||'なし',lw=lastLog(p,'水やり'),lf=lastLog(p,'施肥');
+ return `今日:${today()}(${+today().slice(5,7)}月)\n種類:${p.type}${p.variety?' / '+p.variety:''}\n鉢:${p.pot||'不明'}\n最後の水やり:${lw?lw.date+'('+days(lw.date)+'日前)':'記録なし'}\n最後の施肥:${lf?lf.date:'記録なし'}\n直近の数値:\n${r}${lp?'\n写真の撮影日:'+lp.date:''}`}
+function aiV(p){const lp=p.photos[p.photos.length-1];
+ return `<div class="card"><b>写真からAI診断</b><p class="sub">最新の写真と記録をもとに、今の状態の目安をAIが答えます。参考情報で、確定診断ではありません。</p>${S.key?`<button class="pri wide" data-a="ai"${lp?'':' disabled'}>最新の写真で診断する</button>${lp?'':'<p class="sub">先に「写真」タブで撮影してください。</p>'}`:`<label>Anthropic APIキー<input id="k_in" type="password" placeholder="sk-ant-..." autocomplete="off"></label><button class="pri wide" data-a="keysave">キーを保存</button><p class="sub">キーはこの端末のブラウザ内にだけ保存され、診断のたびにAnthropicへ直接送られます。API利用料がかかります。</p>`}<button class="wide" data-a="aicopy">Claudeに相談する用のテキストをコピー</button></div><div class="card" id="aires">${p.ai?`<div class="sub">${p.ai.date}の診断</div><div style="white-space:pre-wrap">${esc(p.ai.text)}</div>`:'<p class="sub">まだ診断していません</p>'}</div>${S.key?'<button class="x" data-a="keydel">APIキーを削除</button>':''}`}
+async function runAI(b){const p=cur(),lp=p.photos[p.photos.length-1],r=$('#aires');if(!lp)return;b.disabled=true;r.innerHTML='<p class="sub">診断中…(10〜20秒ほどかかります)</p>';
+ try{const u=await getPh(lp.id);const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:MODEL,max_tokens:1200,system:SYS,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:u.split(',')[1]}},{type:'text',text:ctxText(p,lp)}]}]})});
+  const j=await res.json();if(!res.ok)throw new Error((j.error&&j.error.message)||res.status);
+  p.ai={date:today(),text:j.content.filter(x=>x.type==='text').map(x=>x.text).join('\n')};await save();render()}
+ catch(e){r.innerHTML='<p class="sub">診断できませんでした:'+esc(e.message)+'</p>';b.disabled=false}}
 
 /* photos */
 function fit(src,max){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.82))};i.onerror=rej;i.src=src})}
@@ -156,7 +207,7 @@ document.addEventListener('click',async e=>{
  else if(a==='back'){if(S.view==='form'&&S.editing)S.view='detail';else{S.view='list';S.id=null}S.editing=null;render()}
  else if(a==='edit'){S.editing=p;S.view='form';render()}
  else if(a==='save'){const name=$('#f_name').value.trim();if(!name){toast('名前を入力してください');return}
-  const d={name,type:$('#f_type').value,variety:$('#f_variety').value.trim(),acquired:$('#f_acq').value,source:$('#f_src').value.trim(),pot:$('#f_pot').value.trim()};
+  const d={name,type:$('#f_type').value,variety:$('#f_variety').value.trim(),acquired:$('#f_acq').value,source:$('#f_src').value.trim(),pot:$('#f_pot').value.trim(),iv:{'水やり':num('#f_iw'),winter:num('#f_iwn'),'施肥':num('#f_if')}};
   if(S.editing){Object.assign(S.editing,d);S.view='detail';S.editing=null}else{const n={id:uid(),...d,photos:[],records:[],logs:[]};S.plants.push(n);S.id=n.id;S.view='detail';S.tab='log'}
   await save();render()}
  else if(a==='delp'){if(!confirmTap(b,'p'))return;for(const x of S.editing.photos){pdel('ph:'+x.id);cache.delete(x.id)}S.plants=S.plants.filter(q=>q.id!==S.editing.id);S.editing=null;S.id=null;S.view='list';await save();render()}
@@ -165,6 +216,14 @@ document.addEventListener('click',async e=>{
  else if(a==='addlog'){p.logs.push({id:uid(),date:$('#l_date').value||today(),type:b.dataset.w});p.logs.sort(byDate);await save();render();toast(b.dataset.w+'を記録しました')}
  else if(a==='addrec'){const r={id:uid(),date:$('#r_date').value||today(),h:num('#r_h'),w:num('#r_w'),l:num('#r_l')};if(r.h==null&&r.w==null&&r.l==null){toast('数値を入力してください');return}p.records.push(r);p.records.sort(byDate);await save();render();toast('記録しました')}
  else if(a==='del'){const k=b.dataset.k,id=b.dataset.id;if(!confirmTap(b,k+id))return;const arr=k==='log'?'logs':'records';p[arr]=p[arr].filter(x=>x.id!==id);await save();render()}
+ else if(a==='lv'){S.lv=b.dataset.k;render()}
+ else if(a==='cm'){const [y,m]=(S.cm||today().slice(0,7)).split('-').map(Number),t=new Date(Date.UTC(y,m-1+(+b.dataset.n),1));S.cm=t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1);render()}
+ else if(a==='cd'){S.cd=b.dataset.d;render()}
+ else if(a==='done'){const q=S.plants.find(x=>x.id===b.dataset.p);q.logs.push({id:uid(),date:today(),type:b.dataset.t});q.logs.sort(byDate);await save();render();toast(b.dataset.t+'を記録しました')}
+ else if(a==='keysave'){const k=$('#k_in').value.trim();if(!k){toast('キーを入力してください');return}S.key=k;try{await pput('apikey',k)}catch(x){}render()}
+ else if(a==='keydel'){S.key=null;pdel('apikey');render()}
+ else if(a==='ai')runAI(b);
+ else if(a==='aicopy'){const lp=p.photos[p.photos.length-1];try{await navigator.clipboard.writeText(SYS+'\n\n'+ctxText(p,lp)+'\n\n(写真も添付します)');toast('コピーしました。Claudeに貼り付けて、写真も添付してください')}catch(x){toast('コピーできませんでした')}}
  else if(a==='cam')openCam();
  else if(a==='pick')$('#pick').click();
  else if(a==='camx')closeCam();
@@ -175,5 +234,5 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='op'){const g=$('#ghost');if(g)g.style.opacity=e.target.value/100}});
 document.addEventListener('change',async e=>{if(e.target.id==='pick'&&e.target.files[0]){const f=e.target.files[0];try{await addPhoto(await fit(URL.createObjectURL(f),1280))}catch(x){toast('写真を読み込めませんでした')}e.target.value=''}});
-(async()=>{try{const d=await pget('plants');if(Array.isArray(d))S.plants=d}catch(e){}render()})();
+(async()=>{try{const d=await pget('plants');if(Array.isArray(d))S.plants=d}catch(e){}try{S.key=(await pget('apikey'))||null}catch(e){}render()})();
 </script></body></html>
